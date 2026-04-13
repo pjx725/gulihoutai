@@ -6,7 +6,9 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { reqCategorys, reqAddProduct, reqUpdateProduct } from '../../api'
 import PicturesWall from './pictures-wall';
 import RichTextEditor from './rich-text-editor';
-
+/*
+添加/修改商品页
+*/
 const { Item } = Form
 const { TextArea } = Input;
 

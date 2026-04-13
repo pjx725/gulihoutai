@@ -2,12 +2,13 @@ import React, { useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, Button, Table, message, Modal } from 'antd'
 import moment from 'moment'
+import { useSelector, useDispatch } from 'react-redux' // 添加 Redux Hooks
+
 
 import { reqRoles, reqAddRole, reqUpdateRole } from '../../api'
 import AddForm from './add-form'
 import AuthForm from './auth-form'
-import memoryUtils from '../../utils/memoryUtils'
-import storageUtils from '../../utils/storageUtils'
+import { logout } from '../../redux/actions' // 导入登出 action
 
 /*
 角色管理路由
@@ -24,6 +25,10 @@ export default function Role() {
     const addFormRef = useRef(null)
     const authFormRef = useRef(null)
     const navigate = useNavigate()
+
+    const user = useSelector(state => state.user) // 从 Redux 获取当前用户
+    const dispatch = useDispatch()
+
 
     const getRoles = useCallback(async () => {
         try {
@@ -140,7 +145,7 @@ export default function Role() {
             const updateData = {
                 ...selectedRole, // 保留原有属性
                 menus, // 更新menus
-                auth_name: memoryUtils.user.username, // 设置授权人
+                auth_name: user.username, // 设置授权人
                 auth_time: Date.now() // 添加授权时间
             }
 
@@ -153,9 +158,8 @@ export default function Role() {
             if (result.status === 0) {
 
                 //如果当前更新的是自己角色的权限，则强制退出
-                if (selectedRole._id === memoryUtils.user.role_id) {
-                    memoryUtils.user = {}
-                    storageUtils.removeUser()
+                if (selectedRole._id === user.role_id) {
+                    dispatch(logout())
                     // 提示用户
                     message.warning('您修改了自己的角色权限，请重新登录')
 

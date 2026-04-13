@@ -7,6 +7,7 @@ const storageUtils = {
     //保存user
     saveUser(user) {
         // localStorage.setItem(USER_KEY, JSON.stringify(user))
+        //  document.cookie = USER_KEY + '=' + JSON.stringify(user)
         store.set(USER_KEY, user)
     },
     //读取user

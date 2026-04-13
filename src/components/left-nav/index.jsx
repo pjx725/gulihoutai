@@ -1,11 +1,12 @@
-import React, { useMemo, useEffect, useState } from 'react'
+import React, { useMemo, useEffect, useCallback } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Menu, message } from 'antd'
+import { useDispatch, useSelector } from 'react-redux'
 
 import './index.css'
 import logo from '../../assets/images/logo.png'
 import menuList from '../../config/menuConfig'
-import memoryUtils from '../../utils/memoryUtils'
+import { setHeadTitle } from '../../redux/actions'
 
 const iconMap = {
     HomeOutlined: require('@ant-design/icons').HomeOutlined,
@@ -26,9 +27,8 @@ const getIcon = (name) => {
 };
 
 // 判断当前登陆用户对item是否有权限
-const hasAuth = (item) => {
+const hasAuth = (item, user) => {
     const { key, isPublic } = item
-    const user = memoryUtils.user
 
     // 如果用户未登录，没有权限
     if (!user || !user._id) {
@@ -68,16 +68,16 @@ const hasAuth = (item) => {
 }
 
 // 过滤菜单，只返回有权限的菜单项
-const filterMenu = (list) => {
+const filterMenu = (list, user) => {
     return list.filter(item => {
         // 检查当前项是否有权限
-        if (!hasAuth(item)) {
+        if (!hasAuth(item, user)) {
             return false
         }
 
         // 如果有子菜单，递归过滤
         if (item.children && item.children.length > 0) {
-            const filteredChildren = filterMenu(item.children)
+            const filteredChildren = filterMenu(item.children, user)
             // 如果过滤后子菜单为空，则不显示该父菜单
             if (filteredChildren.length === 0) {
                 return false
@@ -87,19 +87,6 @@ const filterMenu = (list) => {
 
         return true
     })
-}
-
-const getMenuNodes = (list) => {
-    return list.map(item => ({
-        key: item.key,
-        icon: getIcon(item.icon),
-        label: item.children ? (
-            <span>{item.title}</span>
-        ) : (
-            <Link to={item.key}>{item.title}</Link>
-        ),
-        children: item.children ? getMenuNodes(item.children) : undefined,
-    }));
 }
 
 const getDefaultOpenKeys = (list, currentPath) => {
@@ -113,9 +100,7 @@ const getDefaultOpenKeys = (list, currentPath) => {
 }
 
 // 检查当前路径是否有权限访问
-const checkPathPermission = (path, menuList) => {
-    const user = memoryUtils.user
-
+const checkPathPermission = (path, menuList, user) => {
     // 如果用户未登录，没有权限
     if (!user || !user._id) {
         return false
@@ -201,19 +186,43 @@ const checkPathPermission = (path, menuList) => {
 export default function LeftNav() {
     const location = useLocation()
     const navigate = useNavigate()
-    const [user, setUser] = useState(() => memoryUtils.user) // 使用 state 来跟踪用户
+    const dispatch = useDispatch()
+    const user = useSelector(state => state.user)
 
-    // 监听 memoryUtils 的用户变化
-    useEffect(() => {
-        // 添加监听器
-        const removeListener = memoryUtils.addListener((newUser) => {
-            setUser(newUser)
-        })
+    // 根据当前路由查找对应的标题
+    const findTitleByPath = useCallback((path, menuItems) => {
+        for (const item of menuItems) {
+            // 精确匹配
+            if (item.key === path) {
+                return item.title
+            }
 
-        return () => {
-            removeListener()
+            // 商品详情页等子路由匹配
+            if (path.startsWith('/product/') && item.key === '/product') {
+                return item.title
+            }
+
+            // 检查子菜单
+            if (item.children) {
+                const childTitle = findTitleByPath(path, item.children)
+                if (childTitle) {
+                    return childTitle
+                }
+            }
         }
+        return null
     }, [])
+
+    // 监听路由变化，更新标题
+    useEffect(() => {
+        if (user && user._id) {
+            const currentPath = location.pathname
+            const title = findTitleByPath(currentPath, menuList)
+            if (title) {
+                dispatch(setHeadTitle(title))
+            }
+        }
+    }, [location.pathname, user, dispatch, findTitleByPath])
 
     // 检查用户是否登录
     useEffect(() => {
@@ -234,17 +243,32 @@ export default function LeftNav() {
 
     // 过滤菜单，只显示有权限的菜单项
     const filteredMenuList = useMemo(() => {
-        console.log('重新计算菜单，当前用户:', user?.username)
         if (!user || !user._id) {
             return []
         }
         return filterMenu(menuList, user)
-    }, [user]) // 关键：当 user 状态变化时重新计算
+    }, [user])
+
+    // 获取菜单节点（使用 useCallback 缓存）
+    const getMenuNodes = useCallback((list) => {
+        return list.map(item => ({
+            key: item.key,
+            icon: getIcon(item.icon),
+            label: item.children ? (
+                <span>{item.title}</span>
+            ) : (
+                <Link to={item.key} onClick={() => dispatch(setHeadTitle(item.title))}>
+                    {item.title}
+                </Link>
+            ),
+            children: item.children ? getMenuNodes(item.children) : undefined,
+        }));
+    }, [dispatch]) // 依赖 dispatch
 
     // 获取菜单节点
     const menuItems = useMemo(() =>
         getMenuNodes(filteredMenuList),
-        [filteredMenuList])
+        [filteredMenuList, getMenuNodes]) // 依赖 filteredMenuList 和 getMenuNodes
 
     // 获取默认展开的菜单
     const defaultOpenKeys = useMemo(() =>

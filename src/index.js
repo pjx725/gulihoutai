@@ -1,15 +1,14 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import storageUtils from './utils/storageUtils';
-import memoryUtils from './utils/memoryUtils';
+import { Provider } from 'react-redux';
 
-// 从local中读取user, 保存到内存中
-const user = storageUtils.getUser();
-memoryUtils.user = user;
+import store from './redux/store';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
-  <App />
+  <Provider store={store}>
+    <App />
+  </Provider>
 );
 

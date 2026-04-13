@@ -1,19 +1,24 @@
 // src/components/header/index.jsx
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useDispatch, useSelector } from 'react-redux'
+import { useNavigate } from 'react-router-dom'
 import { ExclamationCircleFilled } from '@ant-design/icons';
 import { Modal } from 'antd';
 
 import LinkButton from '../link-button'
 import { reqWeather } from '../../api';
-import menuList from '../../config/menuConfig'
-import memoryUtils from '../../utils/memoryUtils';
-import storageUtils from '../../utils/storageUtils'
 import './index.css';
+import { logout } from '../../redux/actions'
 
 /* ========== Header 组件 ========== */
 export default function Header() {
+    // 使用 useSelector 获取 Redux 状态
+    const headTitle = useSelector(state => state.headTitle)
+    const dispatch = useDispatch()
+
     const navigate = useNavigate()
+    // const location = useLocation()
+
     const formatTime = (t) =>
         `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')} ${String(
             t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}:${String(t.getSeconds()).padStart(2, '0')}`;
@@ -32,24 +37,7 @@ export default function Header() {
     // 实时天气描述
     const weatherDesc = weather?.weather ?? '—';
 
-    const location = useLocation()
-    const getTitle = () => {
-        //得到当前请求路径
-        const path = location.pathname
-        let title
-        menuList.forEach(item => {
-            if (item.key === path) {
-                title = item.title
-            } else if (item.children) {
-                const cItem = item.children.find(cItem => path.indexOf(cItem.key) === 0)
-                if (cItem) {
-                    title = cItem.title
-                }
-            }
-        })
-        return title
-    }
-    const title = getTitle()
+    const title = headTitle
 
     const { confirm } = Modal;
     const showConfirm = () => {
@@ -58,8 +46,7 @@ export default function Header() {
             content: '确定退出吗？',
             onOk: () => {
                 //删除保存的user数据
-                storageUtils.removeUser()
-                memoryUtils.user = {}
+                dispatch(logout())
                 //跳转到login
                 navigate('/login', { replace: true })
             }

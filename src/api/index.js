@@ -92,6 +92,114 @@ export const reqCategory = (categoryId) => ajax('/manage/category/info', { categ
 //更新商品的状态（上架/下架）
 export const reqUpdateStatus = (productId, status) => ajax('/manage/product/updateStatus', { productId, status }, 'POST')
 
+// 批量更新商品状态（上架/下架）- 通过循环调用单个接口实现
+export const reqBatchUpdateStatus = async (productIds, status) => {
+  try {
+    // 限制批量操作的数量，避免请求过多
+    if (productIds.length > 50) {
+      return { 
+        status: 1, 
+        msg: `批量操作数量过多（${productIds.length}个），请分批操作或联系管理员` 
+      };
+    }
+    
+    // 如果没有批量接口，使用Promise.all并行调用单个接口
+    const promises = productIds.map(productId => 
+      ajax('manage/product/updateStatus', { productId, status }, 'POST')
+    );
+    
+    const results = await Promise.all(promises);
+    
+    // 检查所有操作是否都成功
+    const successCount = results.filter(result => result.status === 0).length;
+    const failedCount = results.length - successCount;
+    
+    if (failedCount === 0) {
+      return { 
+        status: 0, 
+        msg: `成功更新${successCount}个商品状态`,
+        data: { successCount, failedCount }
+      };
+    } else {
+      return { 
+        status: 1, 
+        msg: `${successCount}个成功，${failedCount}个失败`,
+        data: { successCount, failedCount }
+      };
+    }
+  } catch (error) {
+    console.error('批量更新状态失败:', error);
+    return { status: 1, msg: '批量更新状态失败: ' + error.message };
+  }
+};
+
+// 批量删除商品 - 通过循环调用单个删除接口实现
+export const reqBatchDeleteProducts = async (productIds) => {
+  try {
+    // 限制批量删除的数量，避免请求过多
+    if (productIds.length > 30) {
+      return { 
+        status: 1, 
+        msg: `批量删除数量过多（${productIds.length}个），请分批操作` 
+      };
+    }
+    
+    // 使用Promise.all并行调用单个删除接口
+    const promises = productIds.map(productId => 
+      reqDeleteProduct(productId)
+    );
+    
+    const results = await Promise.all(promises);
+    
+    // 检查所有操作是否都成功
+    const successCount = results.filter(result => result.status === 0).length;
+    const failedCount = results.length - successCount;
+    
+    if (failedCount === 0) {
+      return { 
+        status: 0, 
+        msg: `成功删除${successCount}个商品`,
+        data: { successCount, failedCount }
+      };
+    } else {
+      return { 
+        status: 1, 
+        msg: `${successCount}个成功删除，${failedCount}个失败`,
+        data: { successCount, failedCount }
+      };
+    }
+  } catch (error) {
+    console.error('批量删除失败:', error);
+    return { status: 1, msg: '批量删除失败: ' + error.message };
+  }
+};
+
+// 按分类筛选商品（后端接口暂未实现，目前在前端进行筛选）
+// export const reqProductsByCategory = ({ pageNum, pageSize, categoryId }) => ajax('/manage/product/listByCategory', { pageNum, pageSize, categoryId })
+
+// 导出商品到Excel
+export const reqExportProducts = (params) => ajax('/manage/product/export', params, 'POST', { responseType: 'blob' })
+
+// 导入商品从Excel
+export const reqImportProducts = (formData) => ajax('/manage/product/import', formData, 'POST', {
+  headers: {
+    'Content-Type': 'multipart/form-data'
+  }
+})
+
+// 上传文件分片
+export const reqUploadChunk = (formData) => ajax('/manage/file/uploadChunk', formData, 'POST', {
+  headers: {
+    'Content-Type': 'multipart/form-data'
+  }
+})
+
+// 合并文件分片
+export const reqMergeChunks = (params) => ajax('/manage/file/mergeChunks', params, 'POST')
+
+// 检查文件分片上传状态
+export const reqCheckUploadStatus = (fileHash) => ajax('/manage/file/checkUploadStatus', { fileHash })
+
 // 添加商品
 export const reqAddProduct = (product) => ajax('/manage/product/add', product, 'POST')
 
@@ -100,6 +208,9 @@ export const reqUpdateProduct = (product) => ajax('/manage/product/update', prod
 
 //删除指定名称的图片
 export const reqDeleteImg = (name) => ajax('/manage/img/delete', { name }, 'POST')
+
+// 删除单个商品（假设接口存在，路径可能需要调整）
+export const reqDeleteProduct = (productId) => ajax('/manage/product/delete', { productId }, 'POST')
 
 //获取所有角色的列表
 export const reqRoles = () => ajax('/manage/role/list')

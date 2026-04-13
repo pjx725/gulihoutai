@@ -1,12 +1,12 @@
 import React from 'react';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
-import { Button, Form, Input, message } from 'antd';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { Button, Form, Input } from 'antd';
+import { Navigate } from 'react-router-dom';
+import { useSelector, useDispatch } from 'react-redux'
+
 import './login.css';
 import logo from '../../assets/images/logo.png';
-import { reqLogin } from '../../api/index';
-import memoryUtils from '../../utils/memoryUtils';
-import storageUtils from '../../utils/storageUtils';
+import { login } from '../../redux/actions';
 
 /* ====== 密码校验 ====== */
 const pwdValidator = (_, value) => {
@@ -20,27 +20,19 @@ const pwdValidator = (_, value) => {
 
 /* ====== 登录组件 ====== */
 export default function Login() {
-    const navigate = useNavigate();
-
-    const onFinish = async (values) => {
-        const { username, password } = values;
-        const result = await reqLogin(username, password);
-        if (result.status === 0) {
-            message.success('登录成功');
-            const user = result.data //保存user
-            memoryUtils.user = user  //保存在内存中
-            storageUtils.saveUser(user) //保存在local中
-            navigate('/', { replace: true });   // 跳后台
-        } else {
-            message.error(result.msg || '登录失败');
-        }
-    };
+    const user = useSelector(state => state.user)
+    const dispatch = useDispatch()
+    const errorMsg = useSelector(state => state.user.errorMsg)
 
     //如果用户已经登录，自动跳转到管理界面
-    const user = memoryUtils.user
     if (user && user._id) {
         return <Navigate to='/' />
     }
+
+    const onFinish = async (values) => {
+        const { username, password } = values;
+        dispatch(login(username, password));
+    };
 
     return (
         <div className="login">
@@ -50,6 +42,7 @@ export default function Login() {
             </header>
 
             <section className="login-content">
+                <div className={user.errorMsg ? 'error-msg show' : 'error-msg'}>{errorMsg}</div>
                 <h2>用户登录</h2>
                 <Form
                     name="login"
